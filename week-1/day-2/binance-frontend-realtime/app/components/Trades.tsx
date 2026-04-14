@@ -34,22 +34,26 @@ export function Trades({ market }: { market: string }) {
     }, [market]);
 
     return (
-        <div className="flex flex-col h-full bg-base-950 text-white">
-            <div className="border-b border-slate-800 px-4 py-3">
-                <h3 className="text-sm font-semibold">Recent Trades</h3>
+        <div className="flex flex-col h-full rounded-3xl border border-slate-800 bg-slate-950 shadow-xl shadow-black/10 overflow-hidden">
+            <div className="flex items-center justify-between gap-4 border-b border-slate-800 px-4 py-3 bg-slate-900">
+                <div>
+                    <p className="text-xs uppercase tracking-[0.32em] text-slate-500">Recent Trades</p>
+                    <p className="mt-1 text-sm text-slate-300">Live trade history · refreshed every 10s</p>
+                </div>
+                <span className="rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-400">{trades.length} rows</span>
             </div>
             <div className="flex-1 overflow-y-auto">
                 {error ? (
-                    <div className="flex items-center justify-center h-full text-slate-400 text-sm">
+                    <div className="flex items-center justify-center h-full px-4 text-slate-400 text-sm">
                         {error}
                     </div>
                 ) : (
                     <table className="w-full text-xs">
-                        <thead className="sticky top-0 bg-base-900 border-b border-slate-800">
+                        <thead className="sticky top-0 bg-slate-950 border-b border-slate-800">
                             <tr className="text-slate-500 text-left">
-                                <th className="px-3 py-2">Price</th>
-                                <th className="px-3 py-2">Size</th>
-                                <th className="px-3 py-2">Time</th>
+                                <th className="px-3 py-3">Price</th>
+                                <th className="px-3 py-3">Size</th>
+                                <th className="px-3 py-3">Time</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -57,24 +61,24 @@ export function Trades({ market }: { market: string }) {
                                 trades.map((trade, index) => (
                                     <tr
                                         key={`${trade.id}-${index}`}
-                                        className={`border-b border-slate-900 hover:bg-slate-800 transition ${
-                                            trade.isBuyerMaker ? "text-red-500" : "text-green-500"
+                                        className={`border-b border-slate-900 transition hover:bg-slate-900 ${
+                                            trade.isBuyerMaker ? "text-red-400" : "text-emerald-400"
                                         }`}
                                     >
-                                        <td className="px-3 py-2 font-medium">
-                                            {parseFloat(trade.price).toFixed(2)}
+                                        <td className="px-3 py-3 font-medium">
+                                            {formatPrice(trade.price)}
                                         </td>
-                                        <td className="px-3 py-2">
-                                            {parseFloat(trade.quantity).toFixed(4)}
+                                        <td className="px-3 py-3 text-slate-300">
+                                            {formatQuantity(trade.quantity)}
                                         </td>
-                                        <td className="px-3 py-2 text-slate-400">
-                                            {new Date(trade.timestamp).toLocaleTimeString()}
+                                        <td className="px-3 py-3 text-slate-500">
+                                            {formatTime(trade.timestamp)}
                                         </td>
                                     </tr>
                                 ))
                             ) : (
                                 <tr>
-                                    <td colSpan={3} className="px-3 py-4 text-center text-slate-500">
+                                    <td colSpan={3} className="px-3 py-8 text-center text-slate-500">
                                         {loading ? "Loading trades..." : "No trades yet"}
                                     </td>
                                 </tr>
@@ -85,4 +89,28 @@ export function Trades({ market }: { market: string }) {
             </div>
         </div>
     );
+}
+
+function formatPrice(price: string) {
+    const numeric = Number(price);
+    if (Number.isNaN(numeric)) return price;
+    return numeric.toLocaleString("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 0,
+    });
+}
+
+function formatQuantity(quantity: string) {
+    const numeric = Number(quantity);
+    if (Number.isNaN(numeric)) return quantity;
+    return numeric.toLocaleString("en-IN", {
+        minimumFractionDigits: 4,
+        maximumFractionDigits: 6,
+    });
+}
+
+function formatTime(timestamp: number) {
+    const date = new Date(timestamp);
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }

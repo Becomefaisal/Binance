@@ -40,20 +40,52 @@ export function Depth({ market }: {market: string}) {
         };
     }, [market]);
     
-    return <div className="flex flex-col h-full">
-        <TableHeader />
-        {error ? (
-            <div className="flex-1 flex items-center justify-center text-slate-400 text-sm">
-                {error}
+    return <div className="flex flex-col h-full rounded-3xl border border-slate-800 bg-slate-950 shadow-xl shadow-black/10 overflow-hidden">
+        <div className="px-4 py-3 border-b border-slate-800 bg-slate-900">
+            <div className="flex items-center justify-between gap-4">
+                <div>
+                    <p className="text-xs uppercase tracking-[0.32em] text-slate-500">Order Book</p>
+                    <p className="mt-2 text-lg font-semibold text-white">{price ? formatPrice(price) : "-"}</p>
+                </div>
+                <div className="text-right text-xs text-slate-400">Live depth · updates every 10s</div>
             </div>
-        ) : (
-            <>
-                {asks && <div className="flex-1 overflow-y-auto"><AskTable asks={asks} /></div>}
-                {price && <div className="py-2 text-center border-y border-slate-700 font-semibold text-green-500">{price}</div>}
-                {bids && <div className="flex-1 overflow-y-auto"><BidTable bids={bids} /></div>}
-            </>
-        )}
+        </div>
+        <div className="flex-1 flex flex-col overflow-hidden">
+            {error ? (
+                <div className="flex-1 flex items-center justify-center px-4 text-slate-400 text-sm">
+                    {error}
+                </div>
+            ) : (
+                <>
+                    <div className="px-3 py-2 border-b border-slate-800 bg-slate-950 text-xs text-slate-400 flex justify-between">
+                        <span>Price</span>
+                        <span>Size</span>
+                        <span>Total</span>
+                    </div>
+                    <div className="flex-1 overflow-y-auto">
+                        {asks && <AskTable asks={asks} />}
+                    </div>
+                    <div className="py-2 text-center border-y border-slate-800 text-sm font-semibold text-slate-300 bg-slate-950">
+                        {price ? formatPrice(price) : "Price unavailable"}
+                    </div>
+                    <div className="flex-1 overflow-y-auto">
+                        {bids && <BidTable bids={bids} />}
+                    </div>
+                </>
+            )}
+        </div>
     </div>
+}
+
+function formatPrice(price?: string) {
+    if (!price) return "-";
+    const numeric = Number(price);
+    if (Number.isNaN(numeric)) return "-";
+    return numeric.toLocaleString("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 2,
+    });
 }
 
 function TableHeader() {

@@ -79,21 +79,30 @@ export function TradeView({
   }, [market]);
 
   return (
-    <>
-      <div className="relative w-full" style={{ height: "520px", marginTop: 4 }}>
+    <div className="flex flex-col h-full rounded-3xl border border-slate-800 bg-slate-950 shadow-xl shadow-black/10 overflow-hidden">
+      <div className="px-4 py-3 border-b border-slate-800 bg-slate-900">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-[0.32em] text-slate-500">Price chart</p>
+            <p className="mt-1 text-sm font-semibold text-white">7-day INR candlesticks</p>
+          </div>
+          <span className="rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-400">1h interval</span>
+        </div>
+      </div>
+      <div className="relative w-full flex-1" style={{ minHeight: 540 }}>
         {isLoading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-base-950 rounded">
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/90">
             <div className="text-slate-400">Loading chart...</div>
           </div>
         )}
         {error && (
-          <div className="absolute inset-0 flex items-center justify-center bg-base-950 rounded">
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/90">
             <div className="text-red-400">{error}</div>
           </div>
         )}
-        <div ref={chartRef} style={{ height: "100%", width: "100%" }}></div>
+        <div ref={chartRef} className="h-full w-full" />
       </div>
-    </>
+    </div>
   );
 }
 
