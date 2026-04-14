@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getDepth, getTicker, getTrades } from "../../utils/httpClient";
+import { getDepth, getTicker } from "../../utils/httpClient";
 import { BidTable } from "./BidTable";
 import { AskTable } from "./AskTable";
-import { SignalingManager } from "@/app/utils/SignalingManager";
 
 export function Depth({ market }: {market: string}) {
     const [bids, setBids] = useState<[string, string][]>();
@@ -14,61 +13,32 @@ export function Depth({ market }: {market: string}) {
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        const init = async () => {
+        let intervalId: NodeJS.Timeout;
+
+        const loadDepth = async () => {
             try {
                 const depthData = await getDepth(market);
                 setBids(depthData.bids.reverse());
                 setAsks(depthData.asks);
-                
+
                 const tickerData = await getTicker(market);
                 setPrice(tickerData.lastPrice);
-                setLoading(false);
+                setError(null);
             } catch (err) {
                 console.error("Error fetching depth:", err);
                 setError("Unable to load depth data");
+            } finally {
                 setLoading(false);
             }
         };
 
-        init();
-
-        SignalingManager.getInstance().registerCallback("depth", (data: any) => {
-            setBids((originalBids) => {
-                const bidsAfterUpdate = [...(originalBids || [])];
-
-                for (let i = 0; i < bidsAfterUpdate.length; i++) {
-                    for (let j = 0; j < data.bids.length; j++)  {
-                        if (bidsAfterUpdate[i][0] === data.bids[j][0]) {
-                            bidsAfterUpdate[i][1] = data.bids[j][1];
-                            break;
-                        }
-                    }
-                }
-                return bidsAfterUpdate; 
-            });
-
-            setAsks((originalAsks) => {
-                const asksAfterUpdate = [...(originalAsks || [])];
-
-                for (let i = 0; i < asksAfterUpdate.length; i++) {
-                    for (let j = 0; j < data.asks.length; j++)  {
-                        if (asksAfterUpdate[i][0] === data.asks[j][0]) {
-                            asksAfterUpdate[i][1] = data.asks[j][1];
-                            break;
-                        }
-                    }
-                }
-                return asksAfterUpdate; 
-            });
-        }, `DEPTH-${market}`);
-        
-        SignalingManager.getInstance().sendMessage({"method":"SUBSCRIBE","params":[`depth.${market}`]});
+        loadDepth();
+        intervalId = setInterval(loadDepth, 10000);
 
         return () => {
-            SignalingManager.getInstance().sendMessage({"method":"UNSUBSCRIBE","params":[`depth.${market}`]});
-            SignalingManager.getInstance().deRegisterCallback("depth", `DEPTH-${market}`);
-        }
-    }, [market])
+            clearInterval(intervalId);
+        };
+    }, [market]);
     
     return <div className="flex flex-col h-full">
         <TableHeader />

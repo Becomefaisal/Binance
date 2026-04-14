@@ -8,6 +8,26 @@ const axiosInstance = axios.create({
 });
 
 export async function getTicker(market: string): Promise<Ticker> {
+    if (market.endsWith("INR")) {
+        const response = await axiosInstance.get(`/coindcx-tickers`);
+        const ticker = response.data.find((t: any) => t.market === market);
+        if (!ticker) {
+            throw new Error(`No ticker found for ${market}`);
+        }
+        return {
+            firstPrice: ticker.last_price,
+            high: ticker.high,
+            lastPrice: ticker.last_price,
+            low: ticker.low,
+            priceChange: ticker.change_24_hour,
+            priceChangePercent: ticker.change_24_hour,
+            quoteVolume: ticker.volume,
+            symbol: ticker.market,
+            trades: "0",
+            volume: ticker.volume,
+        };
+    }
+
     const tickers = await getTickers();
     const ticker = tickers.find(t => t.symbol === market);
     if (!ticker) {

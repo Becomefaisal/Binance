@@ -27,18 +27,51 @@ export function MarketDetail({
     const [loadingNews, setLoadingNews] = useState(true);
     const [newsError, setNewsError] = useState<string | null>(null);
 
-    const [baseCurrency, quoteCurrency] = market.symbol.replace(/_PERP$/i, "").split("_");
-    const pairLabel = `${baseCurrency} / ${quoteCurrency}`;
+    const parseMarketSymbol = (symbol: string) => {
+        const normalized = symbol.replace(/_PERP$/i, "");
+        if (normalized.includes("_")) {
+            const [base, quote] = normalized.split("_");
+            return { baseCurrency: base, quoteCurrency: quote };
+        }
+
+        const match = normalized.match(/^(.*?)(INR|USDT)$/i);
+        if (match) {
+            return { baseCurrency: match[1], quoteCurrency: match[2] };
+        }
+
+        return { baseCurrency: normalized, quoteCurrency: "" };
+    };
+
+    const { baseCurrency, quoteCurrency } = parseMarketSymbol(market.symbol);
+    const pairLabel = quoteCurrency ? `${baseCurrency} / ${quoteCurrency}` : baseCurrency;
     const marketType = market.symbol.endsWith("_PERP") ? "Perpetual market" : "Spot market";
-    const pairSubtitle = `${quoteCurrency} quote${market.symbol.endsWith("_PERP") ? " · Perpetual" : ""}`;
+    const pairSubtitle = quoteCurrency
+        ? `${quoteCurrency} quote${market.symbol.endsWith("_PERP") ? " · Perpetual" : ""}`
+        : "Quote unavailable";
     const changePercent = Number(market.priceChangePercent);
     const changeIsPositive = changePercent >= 0;
     const changeArrow = changeIsPositive ? "▲" : "▼";
 
+    const formatPrice = (value: string) => {
+        const numeric = Number(value);
+        if (quoteCurrency === "INR") {
+            return numeric.toLocaleString("en-IN", {
+                style: "currency",
+                currency: "INR",
+                maximumFractionDigits: 2,
+            });
+        }
+        return numeric.toLocaleString("en-US", {
+            style: "currency",
+            currency: "USD",
+            maximumFractionDigits: 2,
+        });
+    };
+
     useEffect(() => {
         const fetchNews = async () => {
             try {
-                const cryptoName = market.symbol.split("_")[0];
+                const cryptoName = baseCurrency;
                 const response = await fetch(
                     `/api/proxy/news?query=${encodeURIComponent(cryptoName + " crypto news")}`
                 );
@@ -79,7 +112,7 @@ export function MarketDetail({
                         <div className="flex flex-wrap gap-3 items-center">
                             <span className="text-sm text-slate-400">Last price</span>
                             <span className="text-3xl font-bold text-white">
-                                ${parseFloat(market.lastPrice).toFixed(2)}
+                                {formatPrice(market.lastPrice)}
                             </span>
                             <span
                                 className={`inline-flex items-center gap-1 text-sm font-semibold px-3 py-1 rounded-full ${
@@ -107,13 +140,13 @@ export function MarketDetail({
                         <div className="bg-slate-900/95 p-4 rounded-3xl shadow-md border border-slate-800">
                             <p className="text-slate-400 text-sm mb-2">24H High</p>
                             <p className="text-xl font-bold">
-                                ${parseFloat(market.high).toFixed(2)}
+                                {formatPrice(market.high)}
                             </p>
                         </div>
                         <div className="bg-slate-900/95 p-4 rounded-3xl shadow-md border border-slate-800">
                             <p className="text-slate-400 text-sm mb-2">24H Low</p>
                             <p className="text-xl font-bold">
-                                ${parseFloat(market.low).toFixed(2)}
+                                {formatPrice(market.low)}
                             </p>
                         </div>
                         <div className="bg-slate-900/95 p-4 rounded-3xl shadow-md border border-slate-800">
@@ -130,7 +163,9 @@ export function MarketDetail({
                         <div className="bg-slate-900/95 p-4 rounded-3xl shadow-md border border-slate-800">
                             <p className="text-slate-400 text-sm mb-2">24H Volume</p>
                             <p className="text-xl font-bold">
-                                ${parseInt(market.quoteVolume).toLocaleString()}
+                                {Number(market.quoteVolume).toLocaleString("en-IN", {
+                                    maximumFractionDigits: 0,
+                                })}
                             </p>
                         </div>
                         <div className="bg-slate-900/95 p-4 rounded-3xl shadow-md border border-slate-800 sm:col-span-2">

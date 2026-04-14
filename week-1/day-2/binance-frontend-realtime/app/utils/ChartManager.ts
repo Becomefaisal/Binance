@@ -68,12 +68,9 @@ export class ChartManager {
     );
   }
   public update(updatedPrice: any) {
-    if (!this.lastUpdateTime) {
-      this.lastUpdateTime = new Date().getTime();
-    }
-
+    const time = updatedPrice.time ?? Math.floor(Date.now() / 1000);
     this.candleSeries.update({
-      time: (this.lastUpdateTime / 1000) as UTCTimestamp,
+      time: time as UTCTimestamp,
       close: updatedPrice.close,
       low: updatedPrice.low,
       high: updatedPrice.high,
@@ -81,7 +78,7 @@ export class ChartManager {
     });
 
     if (updatedPrice.newCandleInitiated) {
-      this.lastUpdateTime = updatedPrice.time;
+      this.lastUpdateTime = time * 1000;
     }
   }
   public destroy() {

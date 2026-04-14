@@ -7,9 +7,13 @@ import { SignalingManager } from "../../utils/SignalingManager";
 import { MarketDetail } from "./MarketDetail";
 import { useRouter } from "next/navigation";
 
+const COINDCX_SYMBOLS = ["BTCINR", "ETHINR", "SOLINR", "BNBINR", "ADAINR", "XRPINR"];
+
 export function MarketsList() {
     const [markets, setMarkets] = useState<Ticker[]>([]);
+    const [coinDcxMarkets, setCoinDcxMarkets] = useState<Ticker[]>([]);
     const [loading, setLoading] = useState(true);
+    const [coinDcxLoading, setCoinDcxLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [selectedMarket, setSelectedMarket] = useState<Ticker | null>(null);
     const [searchTerm, setSearchTerm] = useState("");
@@ -30,6 +34,44 @@ export function MarketsList() {
         };
 
         fetchMarkets();
+
+        const fetchCoinDcxMarkets = async () => {
+            try {
+                const response = await fetch("/api/proxy/coindcx-tickers");
+                if (!response.ok) {
+                    throw new Error("Failed to load CoinDCX data");
+                }
+                const data: Array<{
+                    market: string;
+                    change_24_hour: string;
+                    high: string;
+                    low: string;
+                    volume: string;
+                    last_price: string;
+                }> = await response.json();
+
+                setCoinDcxMarkets(
+                    data.map((ticker) => ({
+                        firstPrice: ticker.last_price,
+                        high: ticker.high,
+                        lastPrice: ticker.last_price,
+                        low: ticker.low,
+                        priceChange: ticker.change_24_hour,
+                        priceChangePercent: ticker.change_24_hour,
+                        quoteVolume: ticker.volume,
+                        symbol: ticker.market,
+                        trades: "0",
+                        volume: ticker.volume,
+                    }))
+                );
+            } catch (err) {
+                console.error("Error fetching CoinDCX markets:", err);
+            } finally {
+                setCoinDcxLoading(false);
+            }
+        };
+
+        fetchCoinDcxMarkets();
 
         SignalingManager.getInstance().registerCallback(
             "ticker",
@@ -92,13 +134,37 @@ export function MarketsList() {
         }
     }, [markets]);
 
+    const formatPrice = (price: string, symbol: string) => {
+        const numeric = Number(price);
+        if (symbol.endsWith("INR")) {
+            return numeric.toLocaleString("en-IN", {
+                style: "currency",
+                currency: "INR",
+                maximumFractionDigits: 2,
+            });
+        }
+        return numeric.toLocaleString("en-US", {
+            style: "currency",
+            currency: "USD",
+            maximumFractionDigits: 2,
+        });
+    };
+
+    const formatVolume = (volume: string) => {
+        const numeric = Number(volume);
+        return numeric.toLocaleString("en-IN", {
+            maximumFractionDigits: 0,
+        });
+    };
+
     const popularMarkets = useMemo(() => {
-        return markets
+        const source = coinDcxMarkets.length > 0 ? coinDcxMarkets : markets;
+        return source
             .slice()
             .sort((a, b) => Number(b.quoteVolume) - Number(a.quoteVolume))
             .slice(0, 6)
             .filter((m) => m.symbol.toLowerCase().includes(searchTerm.toLowerCase()));
-    }, [markets, searchTerm]);
+    }, [markets, coinDcxMarkets, searchTerm]);
 
     const newsMarkets = useMemo(() => {
         return markets
@@ -171,7 +237,7 @@ export function MarketsList() {
                                                     onClick={() => handleRowClick(market)}
                                                 >
                                                     <td className="px-4 py-3 font-medium">{market.symbol}</td>
-                                                    <td className="px-4 py-3">${parseFloat(market.lastPrice).toFixed(2)}</td>
+                                                    <td className="px-4 py-3">{formatPrice(market.lastPrice, market.symbol)}</td>
                                                     <td
                                                         className={`px-4 py-3 ${
                                                             Number(market.priceChange) > 0
@@ -182,9 +248,9 @@ export function MarketsList() {
                                                         {Number(market.priceChange) > 0 ? "+" : ""}
                                                         {Number(market.priceChangePercent).toFixed(2)}%
                                                     </td>
-                                                    <td className="px-4 py-3">${parseFloat(market.high).toFixed(2)}</td>
-                                                    <td className="px-4 py-3">${parseFloat(market.low).toFixed(2)}</td>
-                                                    <td className="px-4 py-3">${parseFloat(market.quoteVolume).toLocaleString()}</td>
+                                                    <td className="px-4 py-3">{formatPrice(market.high, market.symbol)}</td>
+                                                    <td className="px-4 py-3">{formatPrice(market.low, market.symbol)}</td>
+                                                    <td className="px-4 py-3">{formatVolume(market.quoteVolume)}</td>
                                                     <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                                                         <button
                                                             onClick={() => handleTradeClick(market)}
@@ -236,7 +302,7 @@ export function MarketsList() {
                                                     onClick={() => handleRowClick(market)}
                                                 >
                                                     <td className="px-4 py-3 font-medium">{market.symbol}</td>
-                                                    <td className="px-4 py-3">${parseFloat(market.lastPrice).toFixed(2)}</td>
+                                                    <td className="px-4 py-3">{formatPrice(market.lastPrice, market.symbol)}</td>
                                                     <td
                                                         className={`px-4 py-3 ${
                                                             Number(market.priceChange) > 0
@@ -247,9 +313,9 @@ export function MarketsList() {
                                                         {Number(market.priceChange) > 0 ? "+" : ""}
                                                         {Number(market.priceChangePercent).toFixed(2)}%
                                                     </td>
-                                                    <td className="px-4 py-3">${parseFloat(market.high).toFixed(2)}</td>
-                                                    <td className="px-4 py-3">${parseFloat(market.low).toFixed(2)}</td>
-                                                    <td className="px-4 py-3">${parseFloat(market.quoteVolume).toLocaleString()}</td>
+                                                    <td className="px-4 py-3">{formatPrice(market.high, market.symbol)}</td>
+                                                    <td className="px-4 py-3">{formatPrice(market.low, market.symbol)}</td>
+                                                    <td className="px-4 py-3">{formatVolume(market.quoteVolume)}</td>
                                                     <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                                                         <button
                                                             onClick={() => handleTradeClick(market)}

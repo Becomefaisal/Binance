@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import type { Trade } from "../utils/types";
 import { getTrades } from "../utils/httpClient";
-import { SignalingManager } from "../utils/SignalingManager";
 
 export function Trades({ market }: { market: string }) {
     const [trades, setTrades] = useState<Trade[]>([]);
@@ -11,47 +10,26 @@ export function Trades({ market }: { market: string }) {
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        const init = async () => {
+        let intervalId: NodeJS.Timeout;
+
+        const loadTrades = async () => {
             try {
-                // Fetch initial trades
-                const initialTrades = await getTrades(market);
-                setTrades(initialTrades.slice(0, 50).reverse());
-                setLoading(false);
+                const freshTrades = await getTrades(market);
+                setTrades(freshTrades.slice(0, 100).reverse());
+                setError(null);
             } catch (err) {
                 console.error("Error fetching trades:", err);
                 setError("Unable to load trades");
+            } finally {
                 setLoading(false);
             }
         };
 
-        init();
-
-        // Subscribe to live trades
-        SignalingManager.getInstance().registerCallback(
-            "trade",
-            (newTrade: Trade) => {
-                setTrades((prevTrades) => {
-                    const updated = [newTrade, ...prevTrades];
-                    return updated.slice(0, 100); // Keep last 100 trades
-                });
-            },
-            `TRADE-${market}`
-        );
-
-        SignalingManager.getInstance().sendMessage({
-            method: "SUBSCRIBE",
-            params: [`trade.${market}`],
-        });
+        loadTrades();
+        intervalId = setInterval(loadTrades, 10000);
 
         return () => {
-            SignalingManager.getInstance().deRegisterCallback(
-                "trade",
-                `TRADE-${market}`
-            );
-            SignalingManager.getInstance().sendMessage({
-                method: "UNSUBSCRIBE",
-                params: [`trade.${market}`],
-            });
+            clearInterval(intervalId);
         };
     }, [market]);
 

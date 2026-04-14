@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { ChartManager } from "../utils/ChartManager";
 import { getKlines } from "../utils/httpClient";
 import type { KLine } from "../utils/types";
-import { SignalingManager } from "../utils/SignalingManager";
 
 export function TradeView({
   market,
@@ -15,6 +14,8 @@ export function TradeView({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let isMounted = true;
+
     const init = async () => {
       try {
         setIsLoading(true);
@@ -33,7 +34,7 @@ export function TradeView({
           setError("Unable to load chart data");
         }
 
-        if (chartRef.current) {
+        if (isMounted && chartRef.current) {
           if (chartManagerRef.current) {
             chartManagerRef.current.destroy();
           }
@@ -43,7 +44,7 @@ export function TradeView({
             high: parseFloat(x.high),
             low: parseFloat(x.low),
             open: parseFloat(x.open),
-            timestamp: new Date(x.end),
+            timestamp: new Date(Number(x.end)),
           })).sort((x, y) => (x.timestamp < y.timestamp ? -1 : 1)) || [];
 
           const chartManager = new ChartManager(
@@ -56,52 +57,23 @@ export function TradeView({
           );
           chartManagerRef.current = chartManager;
 
-          // Subscribe to live candle updates
-          SignalingManager.getInstance().registerCallback(
-            "candle",
-            (candleData: any) => {
-              if (chartManagerRef.current) {
-                chartManagerRef.current.update({
-                  open: parseFloat(candleData.open),
-                  high: parseFloat(candleData.high),
-                  low: parseFloat(candleData.low),
-                  close: parseFloat(candleData.close),
-                  time: candleData.time,
-                  newCandleInitiated: candleData.isClosed,
-                });
-              }
-            },
-            `CANDLE-${market}`
-          );
-
-          SignalingManager.getInstance().sendMessage({
-            method: "SUBSCRIBE",
-            params: [`candle.1h.${market}`],
-          });
-
           setIsLoading(false);
         }
       } catch (err) {
         console.error("Chart initialization error:", err);
-        setError("Failed to initialize chart");
-        setIsLoading(false);
+        if (isMounted) {
+          setError("Failed to initialize chart");
+          setIsLoading(false);
+        }
       }
     };
 
     init();
 
     return () => {
-      try {
-        SignalingManager.getInstance().deRegisterCallback(
-          "candle",
-          `CANDLE-${market}`
-        );
-        SignalingManager.getInstance().sendMessage({
-          method: "UNSUBSCRIBE",
-          params: [`candle.1h.${market}`],
-        });
-      } catch (err) {
-        console.error("Error during cleanup:", err);
+      isMounted = false;
+      if (chartManagerRef.current) {
+        chartManagerRef.current.destroy();
       }
     };
   }, [market]);
